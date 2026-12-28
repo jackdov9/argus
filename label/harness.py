@@ -68,7 +68,7 @@ from label.atomic import write_atomic
 from label.idle import idle_category, idle_issues_low, other_activity, OTHER_ACTIVITY  # noqa: F401
 from label.errors import BUDGET_CAP_SOURCES, CreditExhausted, DispatchError, KeyExhausted, SpendCap, Truncated
 from label.route import route_width
-from label import endpoint, inflight
+from label import endpoint, inflight, model_prices
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # OpenAI, or the OpenAI-compatible endpoint named by ARGUS_OPENAI_BASE_URL (label/endpoint.py)
@@ -92,6 +92,8 @@ OPENAI_PRICES = {"gpt-6-astra": ((1.0e-5, 1.0e-6, 5.0e-5), (2.0e-5, 2.0e-6, 7.5e
                  "gpt-6.2-astra": ((8.0e-6, 4.0e-7, 4.0e-5), (1.6e-5, 8.0e-7, 6.0e-5)),
                  "gpt-6.2-sol": ((2.0e-6, 1.0e-7, 1.0e-5), (4.0e-6, 2.0e-7, 1.5e-5))}
 LONG_PROMPT_TOKENS = 272000
+# models served elsewhere (label/model_prices.py), priced from a file that is not part of the request identity
+OPENAI_PRICES.update(model_prices.load())
 
 # Requests carry at most 500 images, and at most me.image_limit_bytes(model) of images as the provider counts them
 # (50MB, or 30MB for anthropic/ models; label/episode.py steps the cell width down to fit).

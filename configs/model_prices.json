@@ -1,0 +1,10 @@
+{
+ "_doc": "USD per million tokens for models outside OpenAI's list (label/model_prices.py)",
+ "models": {
+  "DeepSeek-V4.1-Flash": {
+   "input": 0,
+   "cached_input": 0,
+   "output": 0
+  }
+ }
+}
