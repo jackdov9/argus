@@ -326,7 +326,7 @@ Each command runs as `python -m <command>`; `--help` describes its options.
 | [`prepare realomin prepare`](prepare/realomin.py) | `--episodes`, `--out`, `--raw`, `--jobs`, `--force`, `--keep-mcap` |
 | [`prepare realomin sample`](prepare/realomin.py) | `--out`, `--list`, `--raw`, `--hours`, `--jobs`, `--seed`, `--keep-mcap` |
 | [`prepare videos prepare`](prepare/videos.py) | `--episodes`, `--out`, `--jobs`, `--force`, `--root`, `--rig`, `--instructions`, `--dataset` |
-| [`checks`](checks/__main__.py) | `--jobs`, `--force` |
+| [`checks`](checks/__main__.py) | `--jobs`, `--force`, `--into` |
 | [`checks.capture_qc`](checks/capture_qc.py) | `--jobs`, `--force` |
 | [`checks.sensors`](checks/sensors.py) | `--jobs`, `--force` |
 | [`checks.stream_pairing`](checks/stream_pairing.py) | `--jobs`, `--force`, `--jumps`, `--grippers` |
