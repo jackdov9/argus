@@ -917,10 +917,14 @@ def open_video(path: Path):
 
 
 def inside(root: Path, p: Path) -> Path:
-    """p resolved, and required to be under root: dataset metadata may not point outside the upload."""
+    """p resolved, and required to be under root: dataset metadata may not point outside the upload. A path under the
+    upload as written that a symbolic link inside the upload sends elsewhere (a video shared by link, not copied) is
+    inside: the link is the upload's own, only a path that climbs out with .. or starts elsewhere is refused."""
     r, q = Path(root).resolve(), Path(p).resolve()
     if q != r and r not in q.parents:
-        raise ValueError(f"the dataset refers to a file outside the upload ({p})")
+        base, here = Path(os.path.normpath(os.path.abspath(root))), Path(os.path.normpath(os.path.abspath(p)))
+        if here == base or base not in here.parents:
+            raise ValueError(f"the dataset refers to a file outside the upload ({p})")
     return q
 
 
