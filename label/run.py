@@ -24,6 +24,11 @@
   of the model that labels them. Replies go to run/parts and run/out holds one result per recording; run.json's
   "pieces" names each cut recording's parts. A slice with no long recording runs as before, into run/out.
 
+- The slice must come from a complete check run (python -m checks --into RUN): RUN/episodes, or a folder of links to
+  some of its episodes under RUN. The checks write into context.json, which is part of every label's input, so a
+  label made before them would read as stale; run.json records the check run as "checks_run". ARGUS_ALLOW_UNCHECKED=1
+  lifts this (the tests' fixtures have no check run).
+
 Anything after -- goes to the harness (label/harness.py), e.g. -- --model anthropic/claude-opus-5.5.
 """
 from __future__ import annotations
@@ -45,6 +50,28 @@ from label.finalize import billed_cost, finalize, finalize_worker, footage_hours
 
 REPO = Path(__file__).resolve().parent.parent
 PY = Path(sys.executable)
+
+
+def checks_run(slice_dir: Path) -> dict | None:
+    """The complete check run the slice's episodes come from: {run_id, dir, run_json_sha256}. Refused otherwise."""
+    import hashlib
+    if os.environ.get("ARGUS_ALLOW_UNCHECKED") == "1":
+        return None
+    here = slice_dir.resolve()
+    run = next((d for d in [here, *list(here.parents)[:3]] if (d / "run.json").is_file()
+                and json.loads((d / "run.json").read_text()).get("kind") == "checks"), None)
+    if run is None:
+        raise SystemExit(f"refused: {slice_dir} is not from a check run; run `python -m checks EPISODES --into RUN` "
+                         "and label RUN/episodes, so labels are made on checked episodes")
+    raw = (run / "run.json").read_bytes()
+    info = json.loads(raw)
+    if info.get("status") != "complete":
+        raise SystemExit(f"refused: the check run {run} is {info.get('status')!r}, not complete")
+    checked = (run / "episodes").resolve()
+    outside = [d.name for d in sorted(slice_dir.glob("episode_*")) if checked not in d.resolve().parents]
+    if outside:
+        raise SystemExit(f"refused: {len(outside)} episodes of the slice are not the check run's ({outside[0]})")
+    return {"run_id": info.get("run_id", run.name), "dir": str(run), "run_json_sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _keys() -> str:
@@ -168,6 +195,8 @@ def _resume(a, slice_dir: Path) -> None:
         raise SystemExit(f"--resume: the run's slice is {info['slice']}, not {slice_dir}")
     if not a.why:
         raise SystemExit("--resume needs --why")
+    if (checks_run(slice_dir) or {}).get("run_json_sha256") != (info.get("checks_run") or {}).get("run_json_sha256"):
+        raise SystemExit("--resume: the slice's check run is not the one the run started from")
     if info.get("pieces"):
         # the same cuts again (label/pieces.py reuses parts whose source is unchanged)
         info["pieces"] = plan_pieces(run, slice_dir, a.harness_args)
@@ -222,6 +251,7 @@ def main() -> int:
         raise SystemExit(f"no slice folder {a.episodes}")
     if a.resume:
         return resume(a, a.episodes)
+    checked = checks_run(a.episodes)
     sha, dirty = commit()
     if a.kind != "dry":
         if not math.isfinite(a.cap) or a.cap <= 0:
@@ -243,7 +273,7 @@ def main() -> int:
     long_eps = plan_pieces(run, a.episodes, a.harness_args)
     cmd = harness_cmd(a.episodes, run, a.kind, a.cap, a.concurrency, a.harness_args, split=bool(long_eps))
     info = {"run_id": run_id, "kind": a.kind, "dataset": a.dataset, "slice": str(a.episodes.resolve()),
-            "code": sha, "code_dirty": dirty, "endpoint": endpoint.name(), "started_at": now.isoformat(timespec="seconds"), "cap_usd": a.cap,
+            "code": sha, "code_dirty": dirty, "endpoint": endpoint.name(), "checks_run": checked, "started_at": now.isoformat(timespec="seconds"), "cap_usd": a.cap,
             "status": "running", "command": cmd, "note": a.note, **({"pieces": long_eps} if long_eps else {})}
     with execution_lock(run):
         write_atomic(run / "run.json", info, indent=1)

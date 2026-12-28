@@ -14,6 +14,13 @@ def _uploads_read_in_this_process(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _label_runs_without_a_check_run(monkeypatch):
+    """A labelling run takes only a check run's episodes (label/run.py checks_run); the fixtures have none, so tests
+    lift that. tests/test_label_needs_checks.py tests the rule itself."""
+    monkeypatch.setenv('ARGUS_ALLOW_UNCHECKED', '1')
+
+
+@pytest.fixture(autouse=True)
 def _automatic_resends_without_waiting(monkeypatch):
     """A unit the provider failed is sent again after a backoff (label/harness.py AUTO_RESEND_DELAYS_S), and a batch
     waits for OpenRouter to publish a cut-off reply's generation record (GENERATION_RECORD_WAITS_S); tests do both
