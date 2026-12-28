@@ -68,10 +68,11 @@ from label.atomic import write_atomic
 from label.idle import idle_category, idle_issues_low, other_activity, OTHER_ACTIVITY  # noqa: F401
 from label.errors import BUDGET_CAP_SOURCES, CreditExhausted, DispatchError, KeyExhausted, SpendCap, Truncated
 from label.route import route_width
-from label import inflight
+from label import endpoint, inflight
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+# OpenAI, or the OpenAI-compatible endpoint named by ARGUS_OPENAI_BASE_URL (label/endpoint.py)
+OPENAI_URL = endpoint.chat_url()
 # OpenRouter credits usage to an app, in its rankings and on each model's Apps tab, only when requests send HTTP-Referer
 # https://openrouter.ai/docs/app-attribution
 OPENROUTER_APP_HEADERS = {"HTTP-Referer": "https://pantheon.inc/research/argus", "X-OpenRouter-Title": "Argus"}

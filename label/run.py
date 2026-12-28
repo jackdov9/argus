@@ -15,6 +15,8 @@
   and what is left of its cap; episodes already labelled are skipped, the log is appended to, and run.json
   records each resume and why. --dataset, --episodes and --kind must be given again and match run.json.
 - Keys come from OPENROUTER_API_KEYS, or when it holds none from OPENAI_API_KEY (label.harness.get_keys).
+  OpenAI-key calls go to ARGUS_OPENAI_BASE_URL when it is set (label/endpoint.py); run.json records only the
+  endpoint's name, never its address.
 - A recording longer than one request allows (label/pieces.py piece_max: 450s at a rig's default sampling) is cut
   into parts at still moments, the parts are labelled with the other episodes, and their labels are stitched back
   onto the recording's timeline, as python -m review does. The run's policy (the harness's --model, --sample-fps and
@@ -37,7 +39,7 @@ from pathlib import Path
 
 from label.harness import CREDIT_EXHAUSTED_EXIT, execution_lock, get_keys, is_openrouter_key, resolve_unanswered_charges
 from label.atomic import write_atomic
-from label import inflight
+from label import endpoint, inflight
 from label.checkout import commit
 from label.finalize import billed_cost, finalize, finalize_worker, footage_hours, harness_out, parsed
 
@@ -241,7 +243,7 @@ def main() -> int:
     long_eps = plan_pieces(run, a.episodes, a.harness_args)
     cmd = harness_cmd(a.episodes, run, a.kind, a.cap, a.concurrency, a.harness_args, split=bool(long_eps))
     info = {"run_id": run_id, "kind": a.kind, "dataset": a.dataset, "slice": str(a.episodes.resolve()),
-            "code": sha, "code_dirty": dirty, "started_at": now.isoformat(timespec="seconds"), "cap_usd": a.cap,
+            "code": sha, "code_dirty": dirty, "endpoint": endpoint.name(), "started_at": now.isoformat(timespec="seconds"), "cap_usd": a.cap,
             "status": "running", "command": cmd, "note": a.note, **({"pieces": long_eps} if long_eps else {})}
     with execution_lock(run):
         write_atomic(run / "run.json", info, indent=1)
