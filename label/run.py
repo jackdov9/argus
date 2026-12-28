@@ -24,8 +24,8 @@
   of the model that labels them. Replies go to run/parts and run/out holds one result per recording; run.json's
   "pieces" names each cut recording's parts. A slice with no long recording runs as before, into run/out.
 
-- The slice must come from a complete check run (python -m checks --into RUN): RUN/episodes, or a folder of links to
-  some of its episodes under RUN. The checks write into context.json, which is part of every label's input, so a
+- The slice must come from a complete check run (python -m checks --into RUN): RUN/episodes, or a folder anywhere of
+  links to some of its episodes. The checks write into context.json, which is part of every label's input, so a
   label made before them would read as stale; run.json records the check run as "checks_run". ARGUS_ALLOW_UNCHECKED=1
   lifts this (the tests' fixtures have no check run).
 
@@ -57,20 +57,25 @@ def checks_run(slice_dir: Path) -> dict | None:
     import hashlib
     if os.environ.get("ARGUS_ALLOW_UNCHECKED") == "1":
         return None
-    here = slice_dir.resolve()
-    run = next((d for d in [here, *list(here.parents)[:3]] if (d / "run.json").is_file()
-                and json.loads((d / "run.json").read_text()).get("kind") == "checks"), None)
-    if run is None:
+    def check_run_of(ep: Path) -> Path | None:
+        run = ep.resolve().parent.parent                      # RUN/episodes/episode_X, the episode followed if linked
+        try:
+            return run if json.loads((run / "run.json").read_text()).get("kind") == "checks" else None
+        except (OSError, ValueError):
+            return None
+
+    eps = sorted(slice_dir.glob("episode_*"))
+    found = {check_run_of(d) for d in eps}
+    if not eps or None in found:
         raise SystemExit(f"refused: {slice_dir} is not from a check run; run `python -m checks EPISODES --into RUN` "
-                         "and label RUN/episodes, so labels are made on checked episodes")
+                         "and label RUN/episodes (or links to some of them), so labels are made on checked episodes")
+    if len(found) > 1:
+        raise SystemExit(f"refused: the slice's episodes come from {len(found)} check runs; label one at a time")
+    run = found.pop()
     raw = (run / "run.json").read_bytes()
     info = json.loads(raw)
     if info.get("status") != "complete":
         raise SystemExit(f"refused: the check run {run} is {info.get('status')!r}, not complete")
-    checked = (run / "episodes").resolve()
-    outside = [d.name for d in sorted(slice_dir.glob("episode_*")) if checked not in d.resolve().parents]
-    if outside:
-        raise SystemExit(f"refused: {len(outside)} episodes of the slice are not the check run's ({outside[0]})")
     return {"run_id": info.get("run_id", run.name), "dir": str(run), "run_json_sha256": hashlib.sha256(raw).hexdigest()}
 
 
