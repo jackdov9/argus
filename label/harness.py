@@ -1716,8 +1716,10 @@ def camera_observation_sources_match(parent, child, views) -> bool:
     if not camera_observation_source(parent, views) or not camera_observation_source(child, views):
         return False
     names = {f'rgb:{view}:packed' for view in views}
-    return equivalent_source_proof([p for p in parent if p['name'] in names],
-                                   [p for p in child if p['name'] in names])
+    parent, child = [p for p in parent if p['name'] in names], [p for p in child if p['name'] in names]
+    # two cameras can hold the same bytes, so which native file a view names is its location, not only its content
+    return (equivalent_source_proof(parent, child)
+            and [p.get('location_sha256') for p in parent] == [p.get('location_sha256') for p in child])
 
 
 def _call_and_record(ep_dir: Path, out_path: Path, content: list, img_bytes: int, fields: dict, *, model: str,

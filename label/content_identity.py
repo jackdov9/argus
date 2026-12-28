@@ -136,9 +136,15 @@ def identity(path, *, read_once=False) -> dict:
     raise OSError(f'{path} kept changing while its content was read')
 
 
+# Where a file lies (label/evidence_access.py source_proof keeps a hash of its path) does not say what it holds: the
+# same prepared episode copied to another folder or machine is the same input.
+NOT_CONTENT = frozenset({'mtime_ns', 'location_sha256'})
+
+
 def content(entry: dict) -> dict:
-    """An identity without the times that only bridge to older records, for keys built from identities."""
-    return {k: v for k, v in entry.items() if k != 'mtime_ns'} if 'sha256' in entry else dict(entry)
+    """An identity without the times that only bridge to older records and without the file's location, for keys
+    built from identities and for comparing them."""
+    return {k: v for k, v in entry.items() if k not in NOT_CONTENT} if 'sha256' in entry else dict(entry)
 
 
 def same_recorded(saved: dict, current: dict) -> bool:
